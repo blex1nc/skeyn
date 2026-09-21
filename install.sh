@@ -7,42 +7,50 @@
 # the (not yet Apple-notarized) app.
 set -euo pipefail
 
-repo="https://github.com/blex1nc/skeyn/releases/latest/download"
-app="/Applications/Skeyn.app"
+# Everything runs from main, which is only called on the last line: a
+# download cut short by the network never runs half a script.
+main() {
+  repo="https://github.com/blex1nc/skeyn/releases/latest/download"
+  app="/Applications/Skeyn.app"
 
-[ "$(uname -s)" = Darwin ] || { echo "Bu betik yalnızca macOS içindir."; exit 1; }
+  [ "$(uname -s)" = Darwin ] || { echo "Bu betik yalnızca macOS içindir."; exit 1; }
 
-version=$(curl -fsSL "$repo/latest.json" | grep -m1 -o '"version": *"[^"]*"' | sed 's/.*"\([^"]*\)"$/\1/')
-[ -n "$version" ] || { echo "Son sürüm bulunamadı."; exit 1; }
-echo "Skeyn $version indiriliyor…"
+  version=$(curl --proto '=https' --tlsv1.2 -fsSL "$repo/latest.json" | grep -m1 -o '"version": *"[^"]*"' | sed 's/.*"\([^"]*\)"$/\1/')
+  # Goes into a URL and a file name: only a plain version number.
+  [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Son sürüm bulunamadı."; exit 1; }
+  echo "Skeyn $version indiriliyor…"
 
-tmp=$(mktemp -d)
-mnt="$tmp/mnt"
-cleanup() {
-  hdiutil detach -quiet "$mnt" 2>/dev/null || true
-  rm -rf "$tmp"
+  tmp=$(mktemp -d)
+  mnt="$tmp/mnt"
+  cleanup() {
+    hdiutil detach -quiet "$mnt" 2>/dev/null || true
+    rm -rf "$tmp"
+  }
+  trap cleanup EXIT
+
+  curl --proto '=https' --tlsv1.2 -fL --progress-bar -o "$tmp/Skeyn.dmg" "$repo/Skeyn_${version}_universal.dmg"
+  hdiutil attach -quiet -nobrowse -readonly -mountpoint "$mnt" "$tmp/Skeyn.dmg"
+
+  # Close the running app (and the model it serves) before replacing it: only
+  # processes started from its own executables, not ones that merely mention it.
+  running='^/Applications/Skeyn\.app/Contents/MacOS/(skeyn|llama-server|rpc-server)( |$)'
+  if pgrep -qf "$running"; then
+    echo "Açık olan Skeyn kapatılıyor…"
+    pkill -f "$running" || true
+    for _ in $(seq 20); do pgrep -qf "$running" || break; sleep 0.5; done
+    pkill -9 -f "$running" 2>/dev/null || true
+  fi
+
+  sudo=""
+  [ -w /Applications ] && { [ ! -e "$app" ] || [ -w "$app" ]; } || sudo="sudo"
+  $sudo rm -rf "$app.new"
+  $sudo ditto "$mnt/Skeyn.app" "$app.new"
+  $sudo xattr -dr com.apple.quarantine "$app.new" 2>/dev/null || true
+  $sudo rm -rf "$app"
+  $sudo mv "$app.new" "$app"
+
+  echo "Skeyn $version kuruldu. Modellerin ve sohbetlerin yerinde."
+  open "$app"
 }
-trap cleanup EXIT
 
-curl -fL --progress-bar -o "$tmp/Skeyn.dmg" "$repo/Skeyn_${version}_universal.dmg"
-hdiutil attach -quiet -nobrowse -readonly -mountpoint "$mnt" "$tmp/Skeyn.dmg"
-
-# Close the running app (and the model it serves) before replacing it.
-running="$app/Contents/MacOS/"
-if pgrep -qf "$running"; then
-  echo "Açık olan Skeyn kapatılıyor…"
-  pkill -f "$running" || true
-  for _ in $(seq 20); do pgrep -qf "$running" || break; sleep 0.5; done
-  pkill -9 -f "$running" 2>/dev/null || true
-fi
-
-sudo=""
-[ -w /Applications ] && { [ ! -e "$app" ] || [ -w "$app" ]; } || sudo="sudo"
-$sudo rm -rf "$app.new"
-$sudo ditto "$mnt/Skeyn.app" "$app.new"
-$sudo xattr -dr com.apple.quarantine "$app.new" 2>/dev/null || true
-$sudo rm -rf "$app"
-$sudo mv "$app.new" "$app"
-
-echo "Skeyn $version kuruldu. Modellerin ve sohbetlerin yerinde."
-open "$app"
+main "$@"
