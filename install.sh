@@ -7,6 +7,13 @@
 # the (not yet Apple-notarized) app.
 set -euo pipefail
 
+# Releases are signed with this key's private half, which only the release
+# build holds; the .dmg is checked against it before anything is opened.
+PUBLIC_KEY='-----BEGIN PUBLIC KEY-----
+MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAExOKVTfYP/OPI5yZMOEJLOG6t2KbR
+O9Gme5hHiGetlXv+23IgiIRVwjaxEr0fB6ipuatWpjfoh6RrfBVsO97z4Q==
+-----END PUBLIC KEY-----'
+
 # Everything runs from main, which is only called on the last line: a
 # download cut short by the network never runs half a script.
 main() {
@@ -29,6 +36,12 @@ main() {
   trap cleanup EXIT
 
   curl --proto '=https' --tlsv1.2 -fL --progress-bar -o "$tmp/Skeyn.dmg" "$repo/Skeyn_${version}_universal.dmg"
+  curl --proto '=https' --tlsv1.2 -fsSL -o "$tmp/Skeyn.dmg.sig" "$repo/Skeyn_${version}_universal.dmg.sig"
+  printf '%s\n' "$PUBLIC_KEY" > "$tmp/key.pem"
+  if ! /usr/bin/openssl dgst -sha256 -verify "$tmp/key.pem" -signature "$tmp/Skeyn.dmg.sig" "$tmp/Skeyn.dmg" >/dev/null 2>&1; then
+    echo "İndirilen dosyanın imzası doğrulanamadı; kurulum yapılmadı."
+    exit 1
+  fi
   hdiutil attach -quiet -nobrowse -readonly -mountpoint "$mnt" "$tmp/Skeyn.dmg"
 
   # Close the running app (and the model it serves) before replacing it: only
