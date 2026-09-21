@@ -19,9 +19,19 @@ Uygulama yeni sürümleri kendisi denetler ve güncellemeden önce sorar.
 
 ### macOS (Apple Silicon ve Intel)
 
-1. `Skeyn_<sürüm>_universal.dmg` dosyasını aç ve Skeyn'i **Uygulamalar** klasörüne sürükle.
-2. Uygulama henüz imzalı değil. İlk açılışta macOS "geliştirici doğrulanamadı" diyebilir:
-   - Uygulamalar'da Skeyn'e **sağ tıkla → Aç → Aç**, ya da
+**Önerilen:** Terminal'i aç ve şunu yapıştır:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/blex1nc/skeyn/main/install.sh | bash
+```
+
+Son sürümü indirip `/Applications/Skeyn.app` yerine kurar; eski sürüm açıksa kapatır. İndirilen modeller, sohbetler ve ayarlar silinmez (`~/Library/Application Support/ai.skeyn.desktop/` klasöründedir). Bu yolla kurulduğunda macOS'un "Apple, Skeyn'in Mac'inize zarar verebilecek kötü amaçlı yazılım içermediğini doğrulayamadı" uyarısı çıkmaz. Sonraki sürümleri uygulama kendisi bulur ve sorarak günceller.
+
+**Elle kurulum:**
+
+1. `Skeyn_<sürüm>_universal.dmg` dosyasını aç ve Skeyn'i **Uygulamalar** klasörüne sürükle; eski sürüm varsa **Değiştir**'i seç. Modeller silinmez.
+2. Uygulama henüz Apple tarafından onaylı değil, macOS ilk açılışta engeller. Şunlardan birini yap:
+   - **Sistem Ayarları → Gizlilik ve Güvenlik** en altta **Yine de Aç**'a tıkla, ya da
    - Terminal: `xattr -dr com.apple.quarantine /Applications/Skeyn.app`
 3. Skeyn yerel ağdaki cihazları bulmak için izin ister. İkinci bir bilgisayar kullanacaksan **İzin Ver**'i seç.
 
